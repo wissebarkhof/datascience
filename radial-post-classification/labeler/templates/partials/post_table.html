@@ -1,0 +1,37 @@
+<table id="post-table">
+    <thead>
+        <tr>
+            <th class="col-confidence">Conf %</th>
+            <th class="col-pred">Model</th>
+            <th class="col-label">Label</th>
+            <th class="col-text">Text</th>
+            <th class="col-embed">Embed</th>
+            <th class="col-author">Author</th>
+            <th class="col-lang">Lang</th>
+            <th class="col-actions">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for post in posts %}
+        {% include "partials/post_row.html" %}
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="pagination">
+    <span class="page-info">Page {{ page }} of {{ total_pages }} ({{ total }} posts)</span>
+    <div class="page-buttons">
+        {% if page > 1 %}
+        <button class="btn btn-sm"
+                hx-get="/posts?page={{ page - 1 }}&sort={{ filters.sort }}&label_filter={{ filters.label_filter if filters.label_filter is not none else '' }}&lang={{ filters.lang or '' }}&reviewed={{ filters.reviewed if filters.reviewed is not none else '' }}&unsure={{ filters.unsure if filters.unsure is not none else '' }}&hard_set={{ filters.hard_set if filters.hard_set is not none else '' }}&confidence_min={{ filters.confidence_min or '' }}&confidence_max={{ filters.confidence_max or '' }}&disagreement={{ filters.disagreement|lower }}&search={{ filters.search or '' }}"
+                hx-target="#post-table-wrap"
+                hx-swap="innerHTML">&larr; Prev</button>
+        {% endif %}
+        {% if page < total_pages %}
+        <button class="btn btn-sm"
+                hx-get="/posts?page={{ page + 1 }}&sort={{ filters.sort }}&label_filter={{ filters.label_filter if filters.label_filter is not none else '' }}&lang={{ filters.lang or '' }}&reviewed={{ filters.reviewed if filters.reviewed is not none else '' }}&unsure={{ filters.unsure if filters.unsure is not none else '' }}&hard_set={{ filters.hard_set if filters.hard_set is not none else '' }}&confidence_min={{ filters.confidence_min or '' }}&confidence_max={{ filters.confidence_max or '' }}&disagreement={{ filters.disagreement|lower }}&search={{ filters.search or '' }}"
+                hx-target="#post-table-wrap"
+                hx-swap="innerHTML">Next &rarr;</button>
+        {% endif %}
+    </div>
+</div>

@@ -1,0 +1,9 @@
+<div class="stats">
+    <span class="stat">Total: <strong>{{ stats.total }}</strong></span>
+    <span class="stat">Reviewed: <strong>{{ stats.reviewed or 0 }}</strong> ({{ "%.1f"|format((stats.reviewed or 0) / stats.total * 100 if stats.total else 0) }}%)</span>
+    <span class="stat">Corrections: <strong>{{ stats.corrections or 0 }}</strong></span>
+    <span class="stat">Unsure: <strong>{{ stats.unsure or 0 }}</strong></span>
+    <span class="stat">Hard set: <strong>{{ stats.hard_set or 0 }}</strong></span>
+    <span class="stat">Cycling: <strong>{{ stats.label_cycling or 0 }}</strong></span>
+    <span class="stat">Not cycling: <strong>{{ stats.label_not_cycling or 0 }}</strong></span>
+</div>

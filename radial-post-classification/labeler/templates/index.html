@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block stats %}
+{% include "partials/stats.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="filters" id="filters">
+    <form hx-get="/posts" hx-target="#post-table-wrap" hx-push-url="true" hx-trigger="change, submit">
+        <div class="filter-row">
+            <label>
+                Sort
+                <select name="sort">
+                    <option value="confidence_asc" {% if filters.sort == 'confidence_asc' %}selected{% endif %}>Confidence (low first)</option>
+                    <option value="confidence_desc" {% if filters.sort == 'confidence_desc' %}selected{% endif %}>Confidence (high first)</option>
+                    <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest</option>
+                    <option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>Oldest</option>
+                </select>
+            </label>
+            <label>
+                Label
+                <select name="label_filter">
+                    <option value="">All</option>
+                    <option value="1" {% if filters.label_filter == 1 %}selected{% endif %}>Cycling</option>
+                    <option value="0" {% if filters.label_filter == 0 %}selected{% endif %}>Not cycling</option>
+                </select>
+            </label>
+            <label>
+                Language
+                <select name="lang">
+                    <option value="">All</option>
+                    {% for l in languages %}
+                    <option value="{{ l }}" {% if filters.lang == l %}selected{% endif %}>{{ l }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                Reviewed
+                <select name="reviewed">
+                    <option value="">All</option>
+                    <option value="1" {% if filters.reviewed == 1 %}selected{% endif %}>Yes</option>
+                    <option value="0" {% if filters.reviewed == 0 %}selected{% endif %}>No</option>
+                </select>
+            </label>
+            <label>
+                Unsure
+                <select name="unsure">
+                    <option value="">All</option>
+                    <option value="1" {% if filters.unsure == 1 %}selected{% endif %}>Unsure only</option>
+                    <option value="0" {% if filters.unsure == 0 %}selected{% endif %}>Not unsure</option>
+                </select>
+            </label>
+            <label>
+                Hard Set
+                <select name="hard_set">
+                    <option value="">All</option>
+                    <option value="1" {% if filters.hard_set == 1 %}selected{% endif %}>In hard set</option>
+                    <option value="0" {% if filters.hard_set == 0 %}selected{% endif %}>Not in hard set</option>
+                </select>
+            </label>
+            <label>
+                <input type="checkbox" name="disagreement" value="true" {% if filters.disagreement %}checked{% endif %}>
+                Disagreement only
+            </label>
+        </div>
+        <div class="filter-row">
+            <label>
+                Confidence min
+                <input type="number" name="confidence_min" step="0.01" min="0" max="1" value="{{ filters.confidence_min or '' }}" placeholder="0.0">
+            </label>
+            <label>
+                Confidence max
+                <input type="number" name="confidence_max" step="0.01" min="0" max="1" value="{{ filters.confidence_max or '' }}" placeholder="1.0">
+            </label>
+            <label>
+                Search
+                <input type="text" name="search" value="{{ filters.search or '' }}" placeholder="text or handle..." hx-trigger="keyup changed delay:300ms">
+            </label>
+            <input type="hidden" name="page" value="1">
+        </div>
+    </form>
+</div>
+
+<div id="post-table-wrap">
+    {% include "partials/post_table.html" %}
+</div>
+
+<div class="keyboard-help">
+    <kbd>j</kbd>/<kbd>k</kbd> navigate &middot; <kbd>y</kbd> cycling &middot; <kbd>n</kbd> not cycling &middot; <kbd>?</kbd> unsure &middot; <kbd>h</kbd> toggle hard set
+</div>
+{% endblock %}

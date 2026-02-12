@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radial Post Labeler</title>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <h1>Radial Post Labeler</h1>
+            <div class="nav-actions">
+                <a href="/export/hard-test-set" class="btn btn-sm">Export Hard Set</a>
+                <a href="/export/corrections" class="btn btn-sm">Export Corrections</a>
+            </div>
+        </nav>
+        <div id="stats-bar" hx-get="/stats" hx-trigger="statsUpdated from:body">
+            {% block stats %}{% endblock %}
+        </div>
+    </header>
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    <script>
+        // Keyboard navigation
+        let selectedRow = -1;
+        const getRows = () => document.querySelectorAll('#post-table tbody tr');
+
+        function selectRow(idx) {
+            const rows = getRows();
+            if (rows.length === 0) return;
+            // Deselect previous
+            if (selectedRow >= 0 && selectedRow < rows.length) {
+                rows[selectedRow].classList.remove('selected');
+            }
+            selectedRow = Math.max(0, Math.min(idx, rows.length - 1));
+            rows[selectedRow].classList.add('selected');
+            rows[selectedRow].scrollIntoView({ block: 'nearest' });
+        }
+
+        document.addEventListener('keydown', (e) => {
+            // Ignore if typing in an input
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+            const rows = getRows();
+            if (rows.length === 0) return;
+
+            switch(e.key) {
+                case 'j':
+                    selectRow(selectedRow + 1);
+                    break;
+                case 'k':
+                    selectRow(selectedRow - 1);
+                    break;
+                case 'y':
+                case 'n':
+                case '?':
+                case 'h':
+                    if (selectedRow >= 0 && selectedRow < rows.length) {
+                        const row = rows[selectedRow];
+                        const postId = row.dataset.postId;
+                        if (e.key === 'y') {
+                            htmx.ajax('POST', `/posts/${postId}/label`, {target: row, swap: 'outerHTML', values: {label: 1, note: ''}});
+                        } else if (e.key === 'n') {
+                            htmx.ajax('POST', `/posts/${postId}/label`, {target: row, swap: 'outerHTML', values: {label: 0, note: ''}});
+                        } else if (e.key === '?') {
+                            htmx.ajax('POST', `/posts/${postId}/unsure`, {target: row, swap: 'outerHTML'});
+                        } else if (e.key === 'h') {
+                            htmx.ajax('POST', `/posts/${postId}/hard-set`, {target: row, swap: 'outerHTML'});
+                        }
+                    }
+                    break;
+            }
+        });
+
+        // After HTMX swaps, re-select the same index
+        document.body.addEventListener('htmx:afterSwap', (e) => {
+            if (selectedRow >= 0) {
+                const rows = getRows();
+                if (selectedRow < rows.length) {
+                    rows[selectedRow].classList.add('selected');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

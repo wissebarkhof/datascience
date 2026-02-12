@@ -1,0 +1,57 @@
+<tr class="post-row {% if post.is_reviewed %}reviewed{% endif %} {% if post.in_hard_test_set %}hard-set{% endif %}" data-post-id="{{ post.id }}">
+    <td class="col-confidence" title="Model confidence">
+        <span class="confidence-bar" style="--conf: {{ (post.model_confidence * 100)|round(1) }}%">
+            {{ (post.model_confidence * 100)|round(1) }}%
+        </span>
+    </td>
+    <td class="col-pred">
+        {% if post.model_predicted_label == 1 %}
+        <span class="badge badge-cycling">cycling</span>
+        {% else %}
+        <span class="badge badge-not-cycling">not cycling</span>
+        {% endif %}
+    </td>
+    <td class="col-label">
+        <span style="opacity: 0.6; font-size: 0.75em;">Cur:</span>
+        {% if post.current_label == 1 %}
+        <span class="badge badge-cycling">cycling</span>
+        {% else %}
+        <span class="badge badge-not-cycling">not cycling</span>
+        {% endif %}
+        <br>
+        <span style="opacity: 0.6; font-size: 0.75em;">Orig:</span>
+        {% if post.original_label == 1 %}
+        <span class="badge badge-cycling">cycling</span>
+        {% else %}
+        <span class="badge badge-not-cycling">not cycling</span>
+        {% endif %}
+    </td>
+    <td class="col-text" title="{{ post.text or '' }}">
+        <a href="{{ bsky_url(post.at_uri, post.author_handle) }}" target="_blank" rel="noopener" class="post-link">{{ (post.text or '')[:150] }}{% if (post.text or '')|length > 150 %}&hellip;{% endif %}</a>
+    </td>
+    <td class="col-embed">
+        {% set post_url = bsky_url(post.at_uri, post.author_handle) %}
+        {% if post.has_images %}<a href="{{ post_url }}" target="_blank" rel="noopener" class="embed-icon" title="{{ post.image_count }} image{{ 's' if post.image_count != 1 }}">img{{ post.image_count }}</a>{% endif %}
+        {% if post.has_external_link %}<a href="{{ post.embed_url or post_url }}" target="_blank" rel="noopener" class="embed-icon" title="{{ post.embed_title or post.embed_url or 'link' }}">link</a>{% endif %}
+        {% if post.has_quote %}<a href="{{ post_url }}" target="_blank" rel="noopener" class="embed-icon">quote</a>{% endif %}
+    </td>
+    <td class="col-author" title="{{ post.author_handle or '' }}">{{ (post.author_handle or '')[:25] }}</td>
+    <td class="col-lang">{{ post.lang or '' }}</td>
+    <td class="col-actions">
+        <form class="inline-form" hx-post="/posts/{{ post.id }}/label" hx-target="closest tr" hx-swap="outerHTML">
+            <input type="hidden" name="note" value="">
+            <button type="submit" name="label" value="1" class="btn btn-yes {% if post.current_label == 1 and post.is_reviewed %}active{% endif %}" title="Label as cycling (y)">Yes</button>
+            <button type="submit" name="label" value="0" class="btn btn-no {% if post.current_label == 0 and post.is_reviewed %}active{% endif %}" title="Label as not cycling (n)">No</button>
+        </form>
+        <button class="btn btn-unsure {% if post.is_unsure %}active{% endif %}"
+                hx-post="/posts/{{ post.id }}/unsure"
+                hx-target="closest tr"
+                hx-swap="outerHTML"
+                title="Mark as unsure (?)">?</button>
+        <button class="btn btn-hard {% if post.in_hard_test_set %}active{% endif %}"
+                hx-post="/posts/{{ post.id }}/hard-set"
+                hx-target="closest tr"
+                hx-swap="outerHTML"
+                title="Toggle hard test set (h)">H</button>
+    </td>
+</tr>
