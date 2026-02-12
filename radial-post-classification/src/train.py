@@ -77,7 +77,7 @@ def load_and_prepare_data(
 ) -> tuple:
     """Load and prepare training data."""
     print(f"\nLoading data from {data_path}...")
-    df = pd.read_csv(data_path).sample(frac=0.001)
+    df = pd.read_csv(data_path)
     print(f"  Loaded {len(df):,} rows")
 
     # Select relevant columns
