@@ -73,6 +73,7 @@ def load_and_prepare_data(
     balance: bool,
     val_size: float,
     seed: int,
+    use_features: bool = False,
 ) -> tuple:
     """Load and prepare training data."""
     print(f"\nLoading data from {data_path}...")
@@ -98,9 +99,10 @@ def load_and_prepare_data(
     print("  Cleaning text...")
     df["text_cleaned"] = df["merged_text"].apply(clean_text)
 
-    # Add engineered features
-    print("  Extracting features...")
-    df = add_features(df, text_col="text_cleaned")
+    # Add engineered features (if enabled)
+    if use_features:
+        print("  Extracting features...")
+        df = add_features(df, text_col="text_cleaned")
 
     print(df)
 
@@ -129,15 +131,25 @@ def load_and_prepare_data(
     X = df["text_cleaned"].values
     y = df[label_col].values
 
-    # Get feature columns
-    feature_cols = get_feature_columns()
-    features = df[feature_cols].values
-    print(f"    Features: {len(feature_cols)} columns")
+    # Get feature columns (if features enabled)
+    if use_features:
+        feature_cols = get_feature_columns()
+        features = df[feature_cols].values
+        print(f"    Features: {len(feature_cols)} columns")
+    else:
+        features = None
+        print(f"    Features: disabled (text-only model)")
 
     print(f"\n  Splitting data (val={val_size})...")
-    X_train, X_val, y_train, y_val, features_train, features_val = train_test_split(
-        X, y, features, test_size=val_size, random_state=seed, stratify=y
-    )
+    if use_features:
+        X_train, X_val, y_train, y_val, features_train, features_val = train_test_split(
+            X, y, features, test_size=val_size, random_state=seed, stratify=y
+        )
+    else:
+        X_train, X_val, y_train, y_val = train_test_split(
+            X, y, test_size=val_size, random_state=seed, stratify=y
+        )
+        features_train, features_val = None, None
 
     print(f"    Training:   {len(X_train):,} samples")
     print(f"    Validation: {len(X_val):,} samples")
@@ -279,6 +291,11 @@ def main():
         default=42,
         help="Random seed (default: 42)",
     )
+    parser.add_argument(
+        "--use-features",
+        action="store_true",
+        help="Use engineered features in addition to text (default: False)",
+    )
 
     args = parser.parse_args()
 
@@ -321,10 +338,16 @@ def main():
         args.balance,
         args.val_size,
         args.seed,
+        use_features=args.use_features,
     )
 
-    num_features = features_train.shape[1]
-    print(f"\n  Using {num_features} engineered features")
+    # Determine number of features
+    if args.use_features and features_train is not None:
+        num_features = features_train.shape[1]
+        print(f"\n  Using {num_features} engineered features")
+    else:
+        num_features = 0
+        print(f"\n  Text-only model (no engineered features)")
 
     # Load tokenizer and model
     print(f"\nLoading model and tokenizer...")
