@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            margin: 0;
+            padding: 12px;
+            background: #0f1117;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+            color: #e1e4ed;
+        }
+        .fallback {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #8b8fa3;
+        }
+        .fallback a {
+            color: #6c8cff;
+            text-decoration: none;
+        }
+        .fallback a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <blockquote class="bluesky-embed" data-bluesky-uri="{{ post.at_uri }}">
+        <p class="fallback">{{ post.text or '' }}</p>
+        &mdash; <a href="{{ bsky_url }}">@{{ post.author_handle or 'unknown' }}</a>
+    </blockquote>
+    <script async src="https://embed.bsky.app/static/embed.js" charset="utf-8"></script>
+</body>
+</html>

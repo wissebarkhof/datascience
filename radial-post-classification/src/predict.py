@@ -12,14 +12,14 @@ from sklearn.metrics import (
     confusion_matrix,
     precision_recall_fscore_support,
 )
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers import AutoConfig, AutoModelForSequenceClassification, AutoTokenizer
 
 from src.features import add_features, get_feature_columns
-from src.preprocessing import clean_text
+from src.preprocessing import clean_text, merge_text_with_author
 from src.model import TransformerWithFeatures
 
 MODEL_NAME = "distilbert-base-uncased"
-MAX_LENGTH = 128
+DEFAULT_MAX_LENGTH = 128
 BATCH_SIZE = 64
 
 
@@ -30,6 +30,7 @@ def run_inference(
     tokenizer,
     device,
     batch_size: int = BATCH_SIZE,
+    max_length: int = DEFAULT_MAX_LENGTH,
 ) -> tuple[list[int], list[float]]:
     """Batch inference → predictions and probabilities."""
     predictions = []
@@ -46,15 +47,15 @@ def run_inference(
             batch_texts,
             padding="max_length",
             truncation=True,
-            max_length=MAX_LENGTH,
+            max_length=max_length,
             return_tensors="pt",
         ).to(device)
 
         # Add features if model uses them
         if has_features:
-            batch_features = torch.tensor(
-                features[i : i + batch_size], dtype=torch.float32
-            ).to(device)
+            batch_features = torch.tensor(features[i : i + batch_size], dtype=torch.float32).to(
+                device
+            )
             enc["features"] = batch_features
 
         with torch.no_grad():
@@ -196,6 +197,24 @@ def main():
         type=Path,
         help="Optional path to save predictions CSV",
     )
+    parser.add_argument(
+        "--no-author",
+        action="store_true",
+        help="Exclude author handle and display name from text (default: include)",
+    )
+    parser.add_argument(
+        "--extra-text-cols",
+        type=str,
+        nargs="*",
+        default=["embed_description", "embed_title", "embed_url"],
+        help="Additional text columns to merge (default: embed_description embed_title embed_url)",
+    )
+    parser.add_argument(
+        "--max-length",
+        type=int,
+        default=DEFAULT_MAX_LENGTH,
+        help=f"Maximum sequence length for tokenization (default: {DEFAULT_MAX_LENGTH})",
+    )
 
     args = parser.parse_args()
 
@@ -208,8 +227,10 @@ def main():
     print("=" * 60)
     print("MODEL EVALUATION")
     print("=" * 60)
-    print(f"\nCheckpoint: {args.checkpoint}")
-    print(f"Test file:  {args.test_file}")
+    print(f"\nCheckpoint:       {args.checkpoint}")
+    print(f"Test file:        {args.test_file}")
+    print(f"Max length:       {args.max_length}")
+    print(f"Extra text cols:  {args.extra_text_cols}")
 
     # Load test data
     print(f"\nLoading test data...")
@@ -237,17 +258,33 @@ def main():
         label_name = "Cycling" if label == 1 else "Not Cycling"
         print(f"    {label_name} ({label}): {count:,} ({count / len(df) * 100:.1f}%)")
 
-    # Preprocess text and extract features
+    # Merge text with author information (if available)
     print(f"\nPreprocessing text...")
-    cleaned_texts = [clean_text(t) for t in df[args.text_col]]
+    include_author = not args.no_author
+    if include_author:
+        print("  Including author information")
+    else:
+        print("  Excluding author information")
+    text_cols = [args.text_col] + [c for c in args.extra_text_cols if c in df.columns]
+    missing_extra = [c for c in args.extra_text_cols if c not in df.columns]
+    if missing_extra:
+        print(f"  Warning: extra text columns not found, skipping: {missing_extra}")
+    df = merge_text_with_author(df, text_cols, include_author=include_author)
+
+    # Clean merged text
+    cleaned_texts = [clean_text(t) for t in df["merged_text"]]
     df["text_cleaned"] = cleaned_texts
     y_true = df[args.label_col].astype(int).tolist()
 
     # Extract features
     print(f"Extracting features...")
+    # Drop any existing feature columns to avoid duplicates (matching train.py behaviour)
+    existing_feature_cols = [col for col in get_feature_columns() if col in df.columns]
+    if existing_feature_cols:
+        df = df.drop(columns=existing_feature_cols)
     df = add_features(df, text_col="text_cleaned")
     feature_cols = get_feature_columns()
-    features = df[feature_cols].values
+    features = df[feature_cols].astype(float).values
     print(f"  {len(feature_cols)} features extracted")
 
     # Load model
@@ -261,16 +298,20 @@ def main():
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
 
-    # Try loading as custom model with features first
-    try:
+    # Load config first to auto-detect num_features and avoid config_class=None crash
+    config = AutoConfig.from_pretrained(str(args.checkpoint))
+    num_features_saved = getattr(config, "num_features", 0)
+
+    if num_features_saved > 0:
         model = TransformerWithFeatures.from_pretrained(
-            str(args.checkpoint), num_features=len(feature_cols)
+            str(args.checkpoint), config=config, num_features=num_features_saved
         )
-        print(f"  Loaded model with {len(feature_cols)} features")
+        print(f"  Loaded model with {num_features_saved} features")
         use_features = True
-    except:
-        # Fall back to standard model
-        model = AutoModelForSequenceClassification.from_pretrained(str(args.checkpoint))
+    else:
+        model = AutoModelForSequenceClassification.from_pretrained(
+            str(args.checkpoint), config=config
+        )
         print(f"  Loaded standard model (no features)")
         use_features = False
         features = None
@@ -281,7 +322,8 @@ def main():
 
     # Run inference
     y_pred, y_probs = run_inference(
-        cleaned_texts, features, model, tokenizer, device, batch_size=args.batch_size
+        cleaned_texts, features, model, tokenizer, device,
+        batch_size=args.batch_size, max_length=args.max_length,
     )
 
     # Calculate metrics

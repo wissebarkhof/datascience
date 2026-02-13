@@ -7,6 +7,10 @@ BATCH_SIZE=20
 LEARNING_RATE=2e-5
 MODEL_NAME="distilbert-base-uncased"
 BALANCE=""
+USE_FEATURES=""
+NO_AUTHOR=""
+MAX_LENGTH=128
+EXTRA_TEXT_COLS=("embed_description" "embed_title" "embed_url")
 
 # Check for required experiment ID
 if [ $# -eq 0 ] || [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
@@ -24,6 +28,10 @@ if [ $# -eq 0 ] || [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
     echo "  --learning-rate RATE    Learning rate (default: 2e-5)"
     echo "  --model-name MODEL      Pretrained model name (default: distilbert-base-uncased)"
     echo "  --balance               Balance classes by downsampling"
+    echo "  --use-features          Use engineered features"
+    echo "  --no-author             Exclude author information from text"
+    echo "  --max-length N          Maximum token sequence length (default: 128)"
+    echo "  --extra-text-cols C..   Extra text columns to merge (default: embed_description embed_title embed_url)"
     echo "  -h, --help              Show this help message"
     echo ""
     echo "Example:"
@@ -67,6 +75,26 @@ while [[ $# -gt 0 ]]; do
         --balance)
             BALANCE="--balance"
             shift
+            ;;
+        --use-features)
+            USE_FEATURES="--use-features"
+            shift
+            ;;
+        --no-author)
+            NO_AUTHOR="--no-author"
+            shift
+            ;;
+        --max-length)
+            MAX_LENGTH="$2"
+            shift 2
+            ;;
+        --extra-text-cols)
+            shift
+            EXTRA_TEXT_COLS=()
+            while [[ $# -gt 0 ]] && [[ "$1" != --* ]]; do
+                EXTRA_TEXT_COLS+=("$1")
+                shift
+            done
             ;;
         *)
             echo "Unknown option: $1"
@@ -113,6 +141,10 @@ echo "  Epochs:         $EPOCHS"
 echo "  Batch size:     $BATCH_SIZE"
 echo "  Learning rate:  $LEARNING_RATE"
 echo "  Balance:        $([ -n "$BALANCE" ] && echo "Yes" || echo "No")"
+echo "  Use features:   $([ -n "$USE_FEATURES" ] && echo "Yes" || echo "No")"
+echo "  Include author: $([ -n "$NO_AUTHOR" ] && echo "No" || echo "Yes")"
+echo "  Max length:     $MAX_LENGTH"
+echo "  Extra text cols: ${EXTRA_TEXT_COLS[*]}"
 echo ""
 
 # Step 1: Export train and test sets
@@ -149,7 +181,11 @@ python -m src.train \
     --learning-rate "$LEARNING_RATE" \
     --model-name "$MODEL_NAME" \
     --output-dir "$CHECKPOINTS_DIR" \
-    $BALANCE
+    --max-length "$MAX_LENGTH" \
+    --extra-text-cols "${EXTRA_TEXT_COLS[@]}" \
+    $BALANCE \
+    $USE_FEATURES \
+    $NO_AUTHOR
 
 if [ ! -d "$CHECKPOINTS_DIR/final" ]; then
     echo "Error: Model not saved to: $CHECKPOINTS_DIR/final"
@@ -172,7 +208,10 @@ python -m src.predict \
     "$MODEL_DIR" \
     "$TEST_FILE" \
     --label-col current_label \
-    --output "$PREDICTIONS_FILE"
+    --output "$PREDICTIONS_FILE" \
+    --max-length "$MAX_LENGTH" \
+    --extra-text-cols "${EXTRA_TEXT_COLS[@]}" \
+    $NO_AUTHOR
 
 if [ ! -f "$PREDICTIONS_FILE" ]; then
     echo "Error: Predictions file not created: $PREDICTIONS_FILE"

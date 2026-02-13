@@ -1,4 +1,8 @@
-"""CLI: Ingest CSV into SQLite and run model inference on all posts."""
+"""CLI: Ingest CSV into SQLite and run model inference on all posts.
+
+Automatically handles all CSV columns defined in CSV_TO_DB mapping,
+including: text, metadata, engagement metrics, embed fields, and image_alt_text.
+"""
 
 import sys
 import time
@@ -167,7 +171,8 @@ def main(csv_path: Path):
     all_cols = DB_COLUMNS + extra_cols
     col_names = ", ".join(all_cols)
     placeholders = ", ".join(["?"] * len(all_cols))
-    # On conflict, overwrite CSV columns + model output, but preserve labeling state
+    # On conflict, overwrite CSV columns + model output, but preserve current_label and review state
+    # This ensures new data (like image_alt_text) gets updated while respecting manual labels
     update_set = ", ".join(
         f"{c} = excluded.{c}"
         for c in DB_COLUMNS + ["model_confidence", "model_pred_cycling", "model_predicted_label", "original_label"]

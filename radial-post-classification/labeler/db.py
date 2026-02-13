@@ -32,6 +32,7 @@ CSV_TO_DB = {
     "embedTitle": "embed_title",
     "embedDescription": "embed_description",
     "embedUrl": "embed_url",
+    "imageAltText": "image_alt_text",
     "links": "links",
     "mentions": "mentions",
     "hashtags": "hashtags",
@@ -67,6 +68,7 @@ CREATE TABLE IF NOT EXISTS posts (
     embed_title TEXT,
     embed_description TEXT,
     embed_url TEXT,
+    image_alt_text TEXT,
     links TEXT,
     mentions TEXT,
     hashtags TEXT,
@@ -97,6 +99,7 @@ CREATE TABLE IF NOT EXISTS label_history (
 
 MIGRATIONS = [
     "ALTER TABLE posts ADD COLUMN is_unsure INTEGER DEFAULT 0",
+    "ALTER TABLE posts ADD COLUMN image_alt_text TEXT",
 ]
 
 INDEXES = """
@@ -286,6 +289,7 @@ def get_post(post_id: int):
 
 
 def export_hard_test_set():
+    """Export all posts marked as hard test set (includes all columns including image_alt_text)."""
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM posts WHERE in_hard_test_set = 1 ORDER BY id"
@@ -294,6 +298,7 @@ def export_hard_test_set():
 
 
 def export_corrections():
+    """Export all posts with label corrections (includes all columns including image_alt_text)."""
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM posts WHERE current_label != original_label ORDER BY id"
@@ -302,6 +307,7 @@ def export_corrections():
 
 
 def export_non_hard_test_set():
+    """Export all posts not in hard test set (includes all columns including image_alt_text)."""
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM posts WHERE in_hard_test_set = 0 ORDER BY id"

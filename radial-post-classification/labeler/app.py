@@ -132,6 +132,16 @@ async def posts_partial(
         confidence_min_float, confidence_max_float, disagreement, search_str, page,
     )
     result = db.get_posts(**params)
+
+    # Direct browser request (refresh) → return full page; HTMX request → return partial
+    if "HX-Request" not in request.headers:
+        stats = db.get_stats()
+        languages = db.get_languages()
+        return templates.TemplateResponse(
+            "index.html",
+            {"request": request, **result, "stats": stats, "languages": languages, "filters": params},
+        )
+
     return templates.TemplateResponse(
         "partials/post_table.html",
         {"request": request, **result, "filters": params},
@@ -173,6 +183,22 @@ async def toggle_hard_set(request: Request, post_id: int):
         "partials/post_row.html",
         {"request": request, "post": post, "stats": stats},
         headers={"HX-Trigger": "statsUpdated"},
+    )
+
+
+@app.get("/posts/{post_id}/embed-page", response_class=HTMLResponse)
+async def embed_page(request: Request, post_id: int):
+    post = db.get_post(post_id)
+    if not post:
+        return HTMLResponse("<p>Post not found</p>", status_code=404)
+    bsky_url = _bsky_url(post["at_uri"], post["author_handle"])
+    return templates.TemplateResponse(
+        "embed_page.html",
+        {
+            "request": request,
+            "post": post,
+            "bsky_url": bsky_url,
+        },
     )
 
 

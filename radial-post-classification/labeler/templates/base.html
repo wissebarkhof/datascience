@@ -24,9 +24,33 @@
         {% block content %}{% endblock %}
     </main>
     <script>
-        // Keyboard navigation
+        // Keyboard navigation + sidebar
         let selectedRow = -1;
         const getRows = () => document.querySelectorAll('#post-table tbody tr');
+
+        function loadSidebar(postId) {
+            const sidebar = document.getElementById('post-sidebar');
+            const iframe = document.getElementById('sidebar-iframe');
+            const placeholder = document.getElementById('sidebar-placeholder');
+            if (!sidebar || !iframe) return;
+            sidebar.classList.add('open');
+            placeholder.style.display = 'none';
+            iframe.style.display = 'block';
+            iframe.src = `/posts/${postId}/embed-page`;
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('post-sidebar');
+            const iframe = document.getElementById('sidebar-iframe');
+            const placeholder = document.getElementById('sidebar-placeholder');
+            if (!sidebar) return;
+            sidebar.classList.remove('open');
+            if (iframe) {
+                iframe.style.display = 'none';
+                iframe.src = 'about:blank';
+            }
+            if (placeholder) placeholder.style.display = '';
+        }
 
         function selectRow(idx) {
             const rows = getRows();
@@ -36,9 +60,22 @@
                 rows[selectedRow].classList.remove('selected');
             }
             selectedRow = Math.max(0, Math.min(idx, rows.length - 1));
-            rows[selectedRow].classList.add('selected');
-            rows[selectedRow].scrollIntoView({ block: 'nearest' });
+            const row = rows[selectedRow];
+            row.classList.add('selected');
+            row.scrollIntoView({ block: 'nearest' });
+            // Load sidebar
+            const postId = row.dataset.postId;
+            if (postId) loadSidebar(postId);
         }
+
+        // Click on rows to select
+        document.addEventListener('click', (e) => {
+            const row = e.target.closest('#post-table tbody tr');
+            if (!row) return;
+            const rows = getRows();
+            const idx = Array.from(rows).indexOf(row);
+            if (idx >= 0) selectRow(idx);
+        });
 
         document.addEventListener('keydown', (e) => {
             // Ignore if typing in an input
@@ -53,6 +90,9 @@
                     break;
                 case 'k':
                     selectRow(selectedRow - 1);
+                    break;
+                case 'Escape':
+                    closeSidebar();
                     break;
                 case 'y':
                 case 'n':

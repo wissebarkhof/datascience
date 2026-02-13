@@ -35,7 +35,9 @@ class TransformerWithFeatures(PreTrainedModel):
             classifier_input_dim = config.hidden_size
 
         # Classification head
-        self.dropout = nn.Dropout(config.hidden_dropout_prob)
+        # DistilBERT uses 'dropout', BERT uses 'hidden_dropout_prob'
+        dropout_prob = getattr(config, "hidden_dropout_prob", getattr(config, "dropout", 0.1))
+        self.dropout = nn.Dropout(dropout_prob)
         self.classifier = nn.Linear(classifier_input_dim, config.num_labels)
 
         # Initialize weights
@@ -51,11 +53,15 @@ class TransformerWithFeatures(PreTrainedModel):
         **kwargs
     ):
         # Get transformer outputs
-        outputs = self.transformer(
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            token_type_ids=token_type_ids,
-        )
+        # DistilBERT doesn't support token_type_ids
+        transformer_kwargs = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+        }
+        if token_type_ids is not None and hasattr(self.transformer.config, "type_vocab_size"):
+            transformer_kwargs["token_type_ids"] = token_type_ids
+
+        outputs = self.transformer(**transformer_kwargs)
 
         # Get CLS token embedding
         cls_embedding = outputs.last_hidden_state[:, 0, :]  # [batch_size, hidden_size]
@@ -105,6 +111,7 @@ def create_model(model_name: str, num_features: int = 0):
     config = AutoConfig.from_pretrained(model_name, num_labels=2)
 
     if num_features > 0:
+        config.num_features = num_features  # Persist so predict.py can auto-detect
         model = TransformerWithFeatures.from_pretrained(
             model_name,
             config=config,

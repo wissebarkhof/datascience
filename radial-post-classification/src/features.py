@@ -1,15 +1,36 @@
 """Feature engineering for cycling post classification."""
 
 import re
-from typing import Dict, Any
+from pathlib import Path
+from typing import Any, Dict
 
 import pandas as pd
+
+
+def load_teams_from_file() -> list[str]:
+    """Load cycling team keywords from data/cycling_teams.txt.
+
+    Returns:
+        List of team keywords (lowercase, filtered). Falls back to hardcoded list if not found.
+    """
+    teams_file = Path(__file__).parent.parent / "data" / "cycling_teams.txt"
+
+    if teams_file.exists():
+        with open(teams_file, "r", encoding="utf-8") as f:
+            return [
+                line.strip().lower()
+                for line in f
+                if line.strip() and not line.strip().startswith("#")
+            ]
+    else:
+        # Fallback to original hardcoded list
+        return ["jumbo", "visma", "uae", "ineos", "quickstep", "movistar", "bahrain"]
 
 
 # Cycling-specific keywords and patterns
 CYCLING_KEYWORDS = {
     "races": ["tour", "giro", "vuelta", "classics", "monument", "stage", "peloton"],
-    "teams": ["jumbo", "visma", "uae", "ineos", "quickstep", "movistar", "bahrain"],
+    "teams": load_teams_from_file(),
     "riders": ["pogacar", "vingegaard", "evenepoel", "roglic", "van aert"],
     "terms": ["cycling", "cyclist", "bike", "bicycle", "ride", "watts", "sprint", "gc"],
 }
@@ -34,12 +55,9 @@ def extract_text_features(text: str) -> Dict[str, Any]:
         "hashtag_count": text.count("#"),
         "has_mention": "@" in text,
         "mention_count": text.count("@"),
-
         # Cycling-specific features
         "has_cycling_keyword": any(
-            keyword in text_lower
-            for keywords in CYCLING_KEYWORDS.values()
-            for keyword in keywords
+            keyword in text_lower for keywords in CYCLING_KEYWORDS.values() for keyword in keywords
         ),
         "cycling_keyword_count": sum(
             text_lower.count(keyword)
@@ -47,11 +65,9 @@ def extract_text_features(text: str) -> Dict[str, Any]:
             for keyword in keywords
         ),
         "has_cycling_url": any(url in text_lower for url in CYCLING_URLS),
-
         # Specific cycling contexts
         "mentions_race": any(race in text_lower for race in CYCLING_KEYWORDS["races"]),
         "mentions_team": any(team in text_lower for team in CYCLING_KEYWORDS["teams"]),
-        "mentions_rider": any(rider in text_lower for rider in CYCLING_KEYWORDS["riders"]),
     }
 
     return features
@@ -88,11 +104,11 @@ def add_features(df: pd.DataFrame, text_col: str = "text_cleaned") -> pd.DataFra
 
     # Extract text features
     text_features = df[text_col].apply(extract_text_features)
-    text_features_df = pd.DataFrame(text_features.tolist())
+    text_features_df = pd.DataFrame(text_features.tolist(), index=df.index)
 
     # Extract metadata features
     metadata_features = df.apply(extract_metadata_features, axis=1)
-    metadata_features_df = pd.DataFrame(metadata_features.tolist())
+    metadata_features_df = pd.DataFrame(metadata_features.tolist(), index=df.index)
 
     # Combine all features
     df = pd.concat([df, text_features_df, metadata_features_df], axis=1)

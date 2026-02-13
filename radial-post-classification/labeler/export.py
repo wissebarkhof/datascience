@@ -1,4 +1,8 @@
-"""Export train and test sets from the database, filtering out unsure examples."""
+"""Export train and test sets from the database, filtering out unsure examples.
+
+Exports all post columns including: text, metadata, engagement metrics, embed fields,
+image_alt_text, model predictions, and labeling state.
+"""
 
 import argparse
 from pathlib import Path

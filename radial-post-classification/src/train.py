@@ -19,7 +19,7 @@ from transformers import (
 
 from src.features import add_features, get_feature_columns
 from src.model import create_model
-from src.preprocessing import clean_text
+from src.preprocessing import clean_text, merge_text_with_author
 
 warnings.filterwarnings("ignore")
 
@@ -74,26 +74,38 @@ def load_and_prepare_data(
     val_size: float,
     seed: int,
     use_features: bool = False,
+    sample: float = 1.0,
+    include_author: bool = True,
 ) -> tuple:
     """Load and prepare training data."""
     print(f"\nLoading data from {data_path}...")
-    df = pd.read_csv(data_path)
+    df = pd.read_csv(data_path).sample(frac=sample, random_state=seed, axis=0)
     print(f"  Loaded {len(df):,} rows")
 
     # Select relevant columns
     feature_columns = [text_col] + extra_text_cols
-    all_columns = feature_columns + [label_col]
+    required_columns = feature_columns + [label_col]
 
-    # Check columns exist
-    missing = [col for col in all_columns if col not in df.columns]
+    # Check required columns exist
+    missing = [col for col in required_columns if col not in df.columns]
     if missing:
         raise ValueError(f"Missing columns in CSV: {missing}")
 
-    df = df[all_columns]
+    # Keep required columns plus optional author columns
+    columns_to_keep = required_columns.copy()
+    if "author_handle" in df.columns:
+        columns_to_keep.append("author_handle")
+    if "author_display_name" in df.columns:
+        columns_to_keep.append("author_display_name")
 
-    # Fill NaN and merge text columns
-    df[feature_columns] = df[feature_columns].fillna("")
-    df["merged_text"] = df[feature_columns].apply(lambda x: " ".join(x.astype(str)), axis=1)
+    df = df[columns_to_keep]
+
+    # Merge text columns with author information (if available)
+    if include_author:
+        print("  Merging text columns (with author info)...")
+    else:
+        print("  Merging text columns (without author info)...")
+    df = merge_text_with_author(df, feature_columns, include_author=include_author)
 
     # Clean text
     print("  Cleaning text...")
@@ -102,9 +114,12 @@ def load_and_prepare_data(
     # Add engineered features (if enabled)
     if use_features:
         print("  Extracting features...")
+        # Drop any existing feature columns to avoid duplicates
+        existing_feature_cols = [col for col in get_feature_columns() if col in df.columns]
+        if existing_feature_cols:
+            print(f"  Dropping {len(existing_feature_cols)} existing feature columns...")
+            df = df.drop(columns=existing_feature_cols)
         df = add_features(df, text_col="text_cleaned")
-
-    print(df)
 
     # Check label distribution
     print(f"\n  Original label distribution:")
@@ -134,7 +149,8 @@ def load_and_prepare_data(
     # Get feature columns (if features enabled)
     if use_features:
         feature_cols = get_feature_columns()
-        features = df[feature_cols].values
+        # Convert all features to numeric (bool -> int, etc.)
+        features = df[feature_cols].astype(float).values
         print(f"    Features: {len(feature_cols)} columns")
     else:
         features = None
@@ -154,7 +170,7 @@ def load_and_prepare_data(
     print(f"    Training:   {len(X_train):,} samples")
     print(f"    Validation: {len(X_val):,} samples")
 
-    return X_train, X_val, y_train, y_val, features_train, features_val
+    return df, X_train, X_val, y_train, y_val, features_train, features_val
 
 
 def tokenize_data(tokenizer, texts: np.ndarray, max_length: int):
@@ -202,6 +218,11 @@ def main():
         "--balance",
         action="store_true",
         help="Balance classes by downsampling majority class",
+    )
+    parser.add_argument(
+        "--no-author",
+        action="store_true",
+        help="Exclude author handle and display name from text (default: include)",
     )
     parser.add_argument(
         "--val-size",
@@ -330,7 +351,7 @@ def main():
         print(f"\nDevice: CPU")
 
     # Load and prepare data
-    X_train, X_val, y_train, y_val, features_train, features_val = load_and_prepare_data(
+    df, X_train, X_val, y_train, y_val, features_train, features_val = load_and_prepare_data(
         args.train_file,
         args.label_col,
         args.text_col,
@@ -339,6 +360,7 @@ def main():
         args.val_size,
         args.seed,
         use_features=args.use_features,
+        include_author=not args.no_author,
     )
 
     # Determine number of features

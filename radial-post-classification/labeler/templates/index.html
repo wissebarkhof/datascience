@@ -81,11 +81,20 @@
     </form>
 </div>
 
-<div id="post-table-wrap">
-    {% include "partials/post_table.html" %}
+<div class="main-content">
+    <div id="post-table-wrap">
+        {% include "partials/post_table.html" %}
+    </div>
+    <aside id="post-sidebar">
+        <div id="sidebar-placeholder">
+            <p>Select a post to preview</p>
+            <p><kbd>j</kbd>/<kbd>k</kbd> to navigate</p>
+        </div>
+        <iframe id="sidebar-iframe" src="about:blank"></iframe>
+    </aside>
 </div>
 
 <div class="keyboard-help">
-    <kbd>j</kbd>/<kbd>k</kbd> navigate &middot; <kbd>y</kbd> cycling &middot; <kbd>n</kbd> not cycling &middot; <kbd>?</kbd> unsure &middot; <kbd>h</kbd> toggle hard set
+    <kbd>j</kbd>/<kbd>k</kbd> navigate &middot; <kbd>y</kbd> cycling &middot; <kbd>n</kbd> not cycling &middot; <kbd>?</kbd> unsure &middot; <kbd>h</kbd> toggle hard set &middot; <kbd>Esc</kbd> close preview
 </div>
 {% endblock %}

@@ -26,8 +26,22 @@
         <span class="badge badge-not-cycling">not cycling</span>
         {% endif %}
     </td>
-    <td class="col-text" title="{{ post.text or '' }}">
-        <a href="{{ bsky_url(post.at_uri, post.author_handle) }}" target="_blank" rel="noopener" class="post-link">{{ (post.text or '')[:150] }}{% if (post.text or '')|length > 150 %}&hellip;{% endif %}</a>
+    <td class="col-text">
+        <div class="post-content">
+            <a href="{{ bsky_url(post.at_uri, post.author_handle) }}" target="_blank" rel="noopener" class="post-link post-text">
+                {{ post.text or '' }}
+            </a>
+            {% if post.embed_title or post.embed_description %}
+            <div class="embed-details">
+                {% if post.embed_title %}
+                <div class="embed-title">{{ post.embed_title }}</div>
+                {% endif %}
+                {% if post.embed_description %}
+                <div class="embed-description">{{ post.embed_description }}</div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
     </td>
     <td class="col-embed">
         {% set post_url = bsky_url(post.at_uri, post.author_handle) %}
