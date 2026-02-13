@@ -9,6 +9,7 @@ MODEL_NAME="distilbert-base-uncased"
 BALANCE=""
 USE_FEATURES=""
 NO_AUTHOR=""
+FILTER_TEST_AUTHORS=""
 MAX_LENGTH=128
 EXTRA_TEXT_COLS=("embed_description" "embed_title" "embed_url")
 
@@ -29,7 +30,8 @@ if [ $# -eq 0 ] || [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
     echo "  --model-name MODEL      Pretrained model name (default: distilbert-base-uncased)"
     echo "  --balance               Balance classes by downsampling"
     echo "  --use-features          Use engineered features"
-    echo "  --no-author             Exclude author information from text"
+    echo "  --no-author             Exclude author information from text
+  --filter-test-authors   Exclude train examples whose author appears in the hard test set"
     echo "  --max-length N          Maximum token sequence length (default: 128)"
     echo "  --extra-text-cols C..   Extra text columns to merge (default: embed_description embed_title embed_url)"
     echo "  -h, --help              Show this help message"
@@ -82,6 +84,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --no-author)
             NO_AUTHOR="--no-author"
+            shift
+            ;;
+        --filter-test-authors)
+            FILTER_TEST_AUTHORS="--filter-test-authors"
             shift
             ;;
         --max-length)
@@ -142,7 +148,8 @@ echo "  Batch size:     $BATCH_SIZE"
 echo "  Learning rate:  $LEARNING_RATE"
 echo "  Balance:        $([ -n "$BALANCE" ] && echo "Yes" || echo "No")"
 echo "  Use features:   $([ -n "$USE_FEATURES" ] && echo "Yes" || echo "No")"
-echo "  Include author: $([ -n "$NO_AUTHOR" ] && echo "No" || echo "Yes")"
+echo "  Include author: $([ -n "$NO_AUTHOR" ] && echo "No" || echo "Yes")
+  Filter test authors: $([ -n "$FILTER_TEST_AUTHORS" ] && echo "Yes" || echo "No")"
 echo "  Max length:     $MAX_LENGTH"
 echo "  Extra text cols: ${EXTRA_TEXT_COLS[*]}"
 echo ""
@@ -152,7 +159,7 @@ echo "========================================================================"
 echo "STEP 1/3: EXPORT TRAIN AND TEST SETS"
 echo "========================================================================"
 echo ""
-python -m labeler.export "$TRAIN_FILE" "$TEST_FILE"
+python -m labeler.export "$TRAIN_FILE" "$TEST_FILE" $FILTER_TEST_AUTHORS
 
 if [ ! -f "$TRAIN_FILE" ]; then
     echo "Error: Train file not created: $TRAIN_FILE"

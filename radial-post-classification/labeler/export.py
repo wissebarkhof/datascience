@@ -12,15 +12,18 @@ import pandas as pd
 from labeler.db import get_db, get_stats
 
 
-def export_train_test_split(train_path: Path, test_path: Path):
+def export_train_test_split(train_path: Path, test_path: Path, filter_test_authors: bool = False):
     """
     Export train and test sets from database.
 
     - Test set: All hard test set examples (in_hard_test_set=1) that are not unsure
     - Train set: All other examples (in_hard_test_set=0) that are not unsure
+    - If filter_test_authors=True, remove train examples whose author_handle appears in the test set
     """
     print("Exporting train and test sets...")
     print(f"  Filtering out unsure examples (is_unsure=1)")
+    if filter_test_authors:
+        print(f"  Filtering out train authors that appear in the test set")
 
     with get_db() as conn:
         # Export test set (hard test set, not unsure)
@@ -40,6 +43,13 @@ def export_train_test_split(train_path: Path, test_path: Path):
                ORDER BY id"""
         ).fetchall()
         train_df = pd.DataFrame([dict(r) for r in train_rows])
+
+    if filter_test_authors and len(test_df) > 0 and "author_handle" in test_df.columns:
+        test_authors = set(test_df["author_handle"].dropna())
+        before = len(train_df)
+        train_df = train_df[~train_df["author_handle"].isin(test_authors)]
+        removed = before - len(train_df)
+        print(f"  Removed {removed:,} train examples from {len(test_authors):,} test authors")
 
     # Show statistics
     print(f"\n{'=' * 60}")
@@ -114,9 +124,15 @@ def main():
         help="Output path for test set CSV",
     )
 
+    parser.add_argument(
+        "--filter-test-authors",
+        action="store_true",
+        help="Exclude train examples whose author appears in the hard test set",
+    )
+
     args = parser.parse_args()
 
-    export_train_test_split(args.train_output, args.test_output)
+    export_train_test_split(args.train_output, args.test_output, args.filter_test_authors)
 
 
 if __name__ == "__main__":

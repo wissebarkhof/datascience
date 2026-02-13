@@ -172,6 +172,20 @@ This is a **binary classification system** for identifying professional cycling 
 - Compare against baseline performance
 - Check predictions.csv for sanity
 
+## Python Environment
+
+The project uses a shared venv at `/Users/wisse/dev/datascience/venv/`.
+
+**Always invoke Python via the venv**:
+```bash
+/Users/wisse/dev/datascience/venv/bin/python scripts/compare_experiments.py ...
+```
+
+**Compare all experiments**:
+```bash
+/Users/wisse/dev/datascience/venv/bin/python scripts/compare_experiments.py experiments/*/
+```
+
 ## Dependencies
 
 ### Adding New Libraries
